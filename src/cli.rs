@@ -1747,7 +1747,7 @@ pub fn run() -> Result<()> {
                 }
                 for (pkg, _, done) in patcher::scan_a350(&d) {
                     any = true;
-                    println!("  {}  {:<40} A350 EFB token handler (moving map without a subscription)", mark(done), pkg);
+                    println!("  {}  {:<40} {} EFB token handler (moving map without a subscription)", mark(done), pkg, patcher::inibuilds_aircraft_name(&pkg));
                 }
                 for (pkg, _, done) in patcher::scan_oanc(&d) {
                     any = true;

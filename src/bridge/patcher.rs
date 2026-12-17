@@ -162,7 +162,8 @@ fn is_ini_efb(package: &str, file: &Path) -> bool {
     package.to_ascii_lowercase().starts_with("inibuilds-aircraft-") && name.starts_with("ini-efb") && name.ends_with(".js")
 }
 
-/// A350 EFB bundles in a Community folder: (package, file, already patched).
+/// iniBuilds EFB bundles (the A350's, the A380's and their kin) in a Community folder:
+/// (package, file, already patched).
 pub fn scan_a350(community: &Path) -> Vec<(String, PathBuf, bool)> {
     let mut out = Vec::new();
     let Ok(rd) = fs::read_dir(community) else { return out };
@@ -173,6 +174,8 @@ pub fn scan_a350(community: &Path) -> Vec<(String, PathBuf, bool)> {
         }
         let mut js = Vec::new();
         walk_js(&pdir.join("html_ui"), &mut js);
+        // (file, already patched, a name-only match that does not mention the token).
+        let mut found: Vec<(PathBuf, bool, bool)> = Vec::new();
         for f in js {
             let name = f.file_name().map(|s| s.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
             // iniBuilds' newer flight bag does not use the A350's `ini-efb*` bundle
@@ -183,12 +186,40 @@ pub fn scan_a350(community: &Path) -> Vec<(String, PathBuf, bool)> {
             }
             let Ok(text) = fs::read_to_string(&f) else { continue };
             let package = pkg.file_name().to_string_lossy().to_string();
-            if token_handler_open(&text).is_some() || text.contains(A350_MARK) || is_ini_efb(&package, &f) {
-                out.push((package, f, text.contains(A350_MARK)));
+            let patched = text.contains(A350_MARK);
+            if token_handler_open(&text).is_some() || patched {
+                found.push((f, patched, false));
+            } else if is_ini_efb(&package, &f) {
+                found.push((f, false, !text.contains("NavigraphAccessToken")));
             }
+        }
+        // The iniBuilds A380 ships two flight bags, `ini-efb-a380-ext.js` and
+        // `ini-efb-a380-int.js`, and only the first hands the OANS gauge its token (its
+        // obfuscated string table names the comm-bus events, the other names neither).
+        // Where one bundle in a package names the token, the timer goes into that one
+        // alone; a package where none does (the A350 1.2.7 on) keeps every `ini-efb`.
+        // A bundle already patched counts as naming it, so the next scan, once the
+        // first bundle carries the timer, does not turn to the others.
+        let names_token = found.iter().any(|(_, _, silent)| !*silent);
+        let package = pkg.file_name().to_string_lossy().to_string();
+        for (f, patched, silent) in found {
+            if names_token && silent {
+                continue;
+            }
+            out.push((package.clone(), f, patched));
         }
     }
     out
+}
+
+/// Which iniBuilds aircraft a Community package is, by its folder name, as the app and
+/// the messages name it: "iniBuilds A380" for `inibuilds-aircraft-a380`, else the A350.
+pub fn inibuilds_aircraft_name(package: &str) -> &'static str {
+    if package.to_ascii_lowercase().contains("a380") {
+        "iniBuilds A380"
+    } else {
+        "iniBuilds A350"
+    }
 }
 
 /// Apply the A350 EFB token patch in a Community folder (backups kept, recorded for
@@ -1791,6 +1822,32 @@ bus.on('RequestNavigraphAccessToken',()=>{ return 'tok'; });";
         assert!(scan_a350(&root).iter().all(|(_, _, patched)| *patched));
         assert!(patch_a350(&root, false).unwrap().is_empty(), "once");
         assert!(file.with_file_name("ini-efb-a350.js.amdb-bridge.bak").is_file());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_a380s_token_goes_into_the_flight_bag_that_hands_it_over() {
+        // The iniBuilds A380 1.0.8's layout: two flight bags and a cabin panel, and only
+        // `ini-efb-a380-ext.js` names the comm-bus token events in its string table.
+        let root = std::env::temp_dir().join(format!("amdb-ini-a380-{}", std::process::id()));
+        let inst = root.join("inibuilds-aircraft-a380/html_ui/Pages/VCockpit/Instruments");
+        let ext = inst.join("ini-efb-a380-ext/ini-efb-a380-ext.js");
+        let int = inst.join("ini-efb-a380-int/ini-efb-a380-int.js");
+        let fap = inst.join("ini-fap-a380/ini-fap-a380.js");
+        for f in [&ext, &int, &fap] {
+            fs::create_dir_all(f.parent().unwrap()).unwrap();
+        }
+        fs::write(&ext, "var _0x1=['SetNavigraphAccessToken','COMM_BUS','RequestNavigraphAccessToken'];").unwrap();
+        fs::write(&int, "var _0x1=['COMM_BUS','page'];").unwrap();
+        fs::write(&fap, "var a=1;").unwrap();
+        let found = scan_a350(&root);
+        assert_eq!(found.iter().map(|(_, f, _)| f.clone()).collect::<Vec<_>>(), vec![ext.clone()], "the ext flight bag alone");
+        assert_eq!(inibuilds_aircraft_name(&found[0].0), "iniBuilds A380");
+        assert_eq!(patch_a350(&root, false).unwrap().len(), 1);
+        assert!(fs::read_to_string(&ext).unwrap().contains("SetNavigraphAccessToken','amdb-bridge-local'"));
+        assert_eq!(fs::read_to_string(&int).unwrap(), "var _0x1=['COMM_BUS','page'];", "the other flight bag untouched");
+        assert!(scan_a350(&root).iter().all(|(_, _, patched)| *patched));
+        assert_eq!(inibuilds_aircraft_name("inibuilds-aircraft-a350"), "iniBuilds A350");
         let _ = fs::remove_dir_all(&root);
     }
 
