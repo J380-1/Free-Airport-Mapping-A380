@@ -729,10 +729,11 @@ fn serve(a: ServeArgs) -> Result<()> {
             match patcher::patch_a350(&d, false) {
                 Ok(files) => {
                     for f in files {
-                        crate::term::success(&format!("iniBuilds A350 EFB patched to hand its OANS a token (backup kept, `unpatch` restores): {}", f.path.display()));
+                        let pkg = f.path.strip_prefix(&d).ok().and_then(|p| p.components().next()).map(|c| c.as_os_str().to_string_lossy().to_string()).unwrap_or_default();
+                        crate::term::success(&format!("{} EFB patched to hand its OANS a token (backup kept, `unpatch` restores): {}", patcher::inibuilds_aircraft_name(&pkg), f.path.display()));
                     }
                 }
-                Err(e) => crate::term::warn(&format!("could not patch the A350 EFB in {}: {e:#}", d.display())),
+                Err(e) => crate::term::warn(&format!("could not patch the iniBuilds A350/A380 EFB in {}: {e:#}", d.display())),
             }
             match patcher::patch_oanc(&d, false) {
                 Ok(files) => {

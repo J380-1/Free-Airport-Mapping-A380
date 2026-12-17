@@ -606,9 +606,19 @@ pub enum A350State {
     NotPatched,
 }
 
-/// The iniBuilds A350 EFBs found in a Community folder.
+/// The iniBuilds A350 EFBs found in a Community folder (the A380's are not counted).
 pub fn a350_state(community: &Path) -> Option<A350State> {
-    let found = patcher::scan_a350(community);
+    inibuilds_state(community, false)
+}
+
+/// The iniBuilds A380 EFBs found in a Community folder: the same token patch as the
+/// A350, told apart by package name so the app lists it under its own name.
+pub fn a380_state(community: &Path) -> Option<A350State> {
+    inibuilds_state(community, true)
+}
+
+fn inibuilds_state(community: &Path, a380: bool) -> Option<A350State> {
+    let found: Vec<_> = patcher::scan_a350(community).into_iter().filter(|(pkg, _, _)| (patcher::inibuilds_aircraft_name(pkg) == "iniBuilds A380") == a380).collect();
     if found.is_empty() {
         return None;
     }
@@ -942,16 +952,27 @@ fn allow_port_443() {
     }
 }
 
-/// Patch every iniBuilds A350 EFB found, so its airport map does not wait for a
+/// The Community package a file sits in: its first folder under `community`.
+fn package_of(community: &Path, file: &Path) -> String {
+    file.strip_prefix(community).ok().and_then(|p| p.components().next()).map(|c| c.as_os_str().to_string_lossy().to_string()).unwrap_or_default()
+}
+
+/// Patch every iniBuilds A350 and A380 EFB found, so its airport map does not wait for a
 /// Navigraph sign-in, and every FlyByWire OANS, so switching airports draws one. Returns
 /// one line per aircraft changed.
 pub fn patch_a350_everywhere() -> Vec<String> {
     let mut notes = Vec::new();
     for sim in detect_sims() {
         match patcher::patch_a350(&sim.community, false) {
-            Ok(files) if !files.is_empty() => notes.push(format!("{}: iniBuilds A350 EFB patched so its airport map works without a Navigraph subscription", sim.name)),
+            Ok(files) if !files.is_empty() => {
+                let mut names: Vec<&str> = files.iter().map(|f| patcher::inibuilds_aircraft_name(&package_of(&sim.community, &f.path))).collect();
+                names.dedup();
+                for name in names {
+                    notes.push(format!("{}: {name} EFB patched so its airport map works without a Navigraph subscription", sim.name));
+                }
+            }
             Ok(_) => {}
-            Err(e) => notes.push(format!("{}: could not patch the iniBuilds A350 EFB: {e:#}", sim.name)),
+            Err(e) => notes.push(format!("{}: could not patch the iniBuilds A350/A380 EFB: {e:#}", sim.name)),
         }
         match patcher::patch_oanc(&sim.community, false) {
             Ok(files) if !files.is_empty() => notes.push(format!("{}: FlyByWire OANS patched so switching airports never draws two at once", sim.name)),

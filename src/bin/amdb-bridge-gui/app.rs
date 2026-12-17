@@ -442,6 +442,10 @@ fn take_inventory(redirect: bool, serving_redirect: bool, fenix_charts: bool, se
             let status = if a350 == A350State::Patched { "Ready" } else { "Patched when serving starts" };
             rows.push([sim.name.clone(), "iniBuilds A350 OANS".into(), navigraph(status)]);
         }
+        if let Some(a380) = desktop::a380_state(&sim.community) {
+            let status = if a380 == A350State::Patched { "Ready" } else { "Patched when serving starts" };
+            rows.push([sim.name.clone(), "iniBuilds A380 OANS".into(), navigraph(status)]);
+        }
         if desktop::a380x_in_community(&sim.community) {
             rows.push([sim.name.clone(), "FlyByWire A380X OANS".into(), navigraph("Ready")]);
         }
@@ -764,7 +768,7 @@ impl App {
             (&mut ui.opt_a320_oans, "Add the A320 OANS moving map to the Fenix A320's captain navigation display"),
             (&mut ui.opt_a330_oans, "Add the A330 OANS moving map to the Headwind A330's navigation displays"),
             (&mut ui.opt_fenix_charts, "Show AMDB Bridge's charts on the Fenix A320's tablet (asks for administrator permission when AMDB Bridge opens)"),
-            (&mut ui.opt_redirect, "Also serve the iniBuilds A350 and FlyByWire A380X (asks for administrator permission when AMDB Bridge opens)"),
+            (&mut ui.opt_redirect, "Also serve the iniBuilds A350, iniBuilds A380 and FlyByWire A380X (asks for administrator permission when AMDB Bridge opens)"),
             (&mut ui.opt_cache, "Keep built airports on disk, so they load instantly next time"),
         ];
         for (i, (cb, text)) in opts.into_iter().enumerate() {
@@ -1804,7 +1808,7 @@ impl App {
                 &self.ui.window,
                 &nwg::MessageParams {
                     title: "Serve the A350 and A380X",
-                    content: "The iniBuilds A350 and FlyByWire A380X ask Navigraph's map server for airports directly. To answer them, AMDB Bridge points that address at this computer, installs a local certificate, and patches the A350's EFB so it does not ask you to sign in.\n\nThe address points at this computer only while AMDB Bridge serves, and back at Navigraph when it closes, so Windows asks for administrator permission each time AMDB Bridge opens. Keep it running when you fly those aircraft. Untick it, or uninstall AMDB Bridge, to undo all of it.\n\nThe A220 map and X-Plane do not need this.",
+                    content: "The iniBuilds A350, iniBuilds A380 and FlyByWire A380X ask Navigraph's map server for airports directly. To answer them, AMDB Bridge points that address at this computer, installs a local certificate, and patches the iniBuilds A350's and A380's EFB so it does not ask you to sign in.\n\nThe address points at this computer only while AMDB Bridge serves, and back at Navigraph when it closes, so Windows asks for administrator permission each time AMDB Bridge opens. Keep it running when you fly those aircraft. Untick it, or uninstall AMDB Bridge, to undo all of it.\n\nThe A220 map and X-Plane do not need this.",
                     buttons: nwg::MessageButtons::OkCancel,
                     icons: nwg::MessageIcons::Info,
                 },

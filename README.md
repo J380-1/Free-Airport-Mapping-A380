@@ -34,6 +34,7 @@ Three programs:
      display, if the Fenix is installed (see [below](#a320-oans-for-the-fenix-a320-msfs)).
    - **A350 and A380X** points Navigraph's map server address at your computer and
      trusts a local certificate, so those aircraft load maps from AMDB Bridge. The
+     iniBuilds A380 is served by the same option. The
      address points here only while AMDB Bridge serves and goes back to Navigraph when
      it closes, so Windows asks for administrator permission each time AMDB Bridge opens.
 3. AMDB Bridge opens and starts serving. Load your aircraft. The first visit to an
@@ -247,9 +248,11 @@ iniBuilds A350 (its EFB only hands the OANS gauge a token with a Navigraph
 subscription, so `serve` rewrites that one handler; from 1.2.7 on, where the handler
 cannot be found, it adds a few lines at the end of `ini-efb-a350.js` that hand the gauge
 the token every 15 seconds instead; backup kept, `unpatch` restores, `--no-patch` skips;
-an iniBuilds aircraft in the Community folder with an `ini-efb-*.js` flight bag, such as
-an A380 installed there, gets the same), and the Synaptic A220 through this project's own
-A220 moving map (below).
+an iniBuilds aircraft in the Community folder with an `ini-efb-*.js` flight bag gets the
+same), the iniBuilds A380 (its map gauge asks the same server and waits for the same token;
+only `ini-efb-a380-ext.js` hands it over, so that file alone gets the timer and
+`ini-efb-a380-int.js` is left as it is; the app lists it as "iniBuilds A380 OANS"), and the
+Synaptic A220 through this project's own A220 moving map (below).
 
 ## Airport moving map for the A220 (MSFS)
 
